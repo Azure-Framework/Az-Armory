@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Armory — Loadouts</title>
+
+  
+  <script src="config.js"></script>
+
+  
+  <script src="nui://game/ui/jquery.js" type="text/javascript"></script>
+
+  <style>
+    :root{
+      --bg:#030303; --card:#070707; --muted:#9ca3af; --accent:#ff6a00; --accent-2:#ff8a33;
+      --text:#e6eef2; --radius:12px; --border:rgba(255,255,255,0.06); --maxw:980px;
+      --sk-thumb: rgba(255,255,255,0.18);
+      --sk-thumb-hover: rgba(255,255,255,0.28);
+      --sk-track: rgba(255,255,255,0.05);
+      --sk-size: 10px;
+      --sk-radius: 10px;
+    }
+
+    html,body{height:100%;margin:0;background:transparent;color:var(--text);font-family:Inter,system-ui,"Segoe UI",Roboto,Arial,sans-serif;}
+    .nui-root{position:fixed;inset:0;display:none;align-items:flex-start;justify-content:flex-start;
+      padding:12px;pointer-events:none;z-index:9999}
+
+    
+    @keyframes armoryFadeIn { from{opacity:0; transform:translateY(8px) scale(.98)} to{opacity:1; transform:translateY(0) scale(1)} }
+    @keyframes listSlideIn { from{opacity:0; transform:translateX(-8px)} to{opacity:1; transform:none} }
+    @keyframes rowPop { from{opacity:0; transform:scale(.98)} to{opacity:1; transform:scale(1)} }
+
+    .armory-card{pointer-events:auto;margin-left:auto;right:20px;top:7vh;width:min(var(--maxw),96vw);
+      max-height:84vh;background:linear-gradient(180deg,var(--card),#040404);border-radius:14px;
+      padding:14px;box-shadow:0 18px 50px rgba(0,0,0,0.7);border:1px solid rgba(255,255,255,0.05);
+      display:flex;flex-direction:column;gap:12px;overflow:hidden;animation:armoryFadeIn .24s ease-out both}
+
+    .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+    .title{font-weight:800;color:var(--accent);font-size:16px;letter-spacing:.3px}
+    .subtitle{font-size:11px;color:var(--muted);margin-top:3px}
+
+    .body{display:flex;gap:12px;flex:1;min-height:360px}
+    .list{width:280px;display:flex;flex-direction:column;gap:10px;animation:listSlideIn .25s ease-out both}
+    .filter{padding:10px;border-radius:10px;background:transparent;border:1px solid rgba(255,255,255,0.08);
+      color:var(--muted);font-size:13px;outline:none}
+    .filter:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(255,106,0,0.12)}
+    .loadout-container{overflow:auto;padding-right:6px}
+    .loadout-item{padding:12px;border-radius:12px;cursor:pointer;display:flex;flex-direction:column;gap:6px;
+      background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border:1px solid transparent;
+      transition:transform .12s ease,border-color .2s ease, background .2s ease; animation:rowPop .18s ease both}
+    .loadout-item:hover{transform:translateY(-1px); border-color:rgba(255,255,255,0.06)}
+    .loadout-item .lname{font-weight:700;font-size:14px}
+    .loadout-item .lcount{font-size:12px;color:var(--muted)}
+    .loadout-item.active{background:linear-gradient(90deg,rgba(255,106,0,0.08),rgba(255,138,51,0.05));
+      border:1px solid rgba(255,106,0,0.22)}
+
+    .preview{flex:1;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:12px;
+      background:linear-gradient(180deg,#050505,#020202);border:1px solid rgba(255,255,255,0.06);
+      overflow:hidden;position:relative}
+    .weapons-wrap{display:flex;flex-direction:column;gap:10px;overflow:auto;padding-right:18px}
+    .weapon-row{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;
+      background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);
+      border:1px solid rgba(255,255,255,0.04);animation:rowPop .18s ease both}
+    .weapon-thumb{width:96px;height:56px;border-radius:8px;background:linear-gradient(90deg,#070707,#0b0b0b);
+      display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.06)}
+    .weapon-thumb img{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.6))}
+    .wname{font-weight:800;font-size:14px;letter-spacing:.2px}
+    .wcomp{font-size:12px;color:var(--muted);margin-top:4px;display:flex;flex-wrap:wrap;gap:6px}
+    .badge{padding:4px 8px;border-radius:999px;background:rgba(255,106,0,0.10);color:var(--accent);
+      font-weight:700;font-size:11px;border:1px solid rgba(255,106,0,0.15)}
+
+    
+    .footer{
+      display:flex;align-items:center;justify-content:space-between;gap:12px;
+      padding:10px 12px;background:linear-gradient(180deg,rgba(0,0,0,0.35),rgba(0,0,0,0.15));
+      border-top:1px solid rgba(255,255,255,0.06);border-radius:12px;
+      position:sticky;bottom:0;left:0;right:0;backdrop-filter:blur(6px);
+    }
+    .selname{font-size:13px;color:var(--muted)}
+    .selname strong{color:var(--text)}
+
+    .btn{padding:10px 14px;border-radius:10px;border:none;cursor:pointer;font-weight:800;letter-spacing:.2px;transition:transform .06s ease,filter .2s ease}
+    .btn:active{transform:translateY(1px) scale(.98)}
+    .btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#111; box-shadow:0 8px 24px rgba(255,106,0,.25)}
+    .btn.primary:hover{filter:saturate(1.1) brightness(1.03)}
+    .btn[disabled]{opacity:.5;cursor:not-allowed;filter:none;box-shadow:none}
+
+    .close-x{position:absolute;top:10px;left:12px;background:transparent;color:var(--muted);
+      border:none;padding:6px;border-radius:8px;cursor:pointer;transition:background .15s ease, transform .06s ease}
+    .close-x:hover{background:rgba(255,255,255,0.06)}
+    .close-x:active{transform:scale(.98)}
+
+    @media (max-width:840px){ .list{width:220px} }
+    @media (max-width:720px){ .list{display:none} .title{font-size:15px} }
+
+    
+    .nui-prompt{position:fixed;left:50%;transform:translateX(-50%);bottom:12vh;z-index:99999;display:none;
+      pointer-events:none;user-select:none;animation:armoryFadeIn .2s ease both}
+    .nui-prompt[aria-hidden="false"]{display:block}
+    .prompt-card{display:flex;gap:12px;align-items:center;padding:8px 14px;border-radius:999px;
+      background:linear-gradient(180deg,rgba(10,10,10,0.95),rgba(5,5,5,0.9));border:1px solid rgba(255,255,255,0.06);
+      box-shadow:0 10px 30px rgba(0,0,0,.6);min-width:260px;max-width:72vw;position:relative}
+    .prompt-card::after{content:"";position:absolute;inset:-4px;border-radius:999px;border:2px solid var(--accent);opacity:.35;pointer-events:none;filter:drop-shadow(0 6px 14px rgba(255,106,0,.25))}
+    .prompt-keycap{width:44px;height:44px;min-width:44px;border-radius:10px;display:flex;align-items:center;
+      justify-content:center;font-weight:900;font-size:18px;color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));
+      border:2px solid rgba(255,255,255,.08);position:relative}
+    .prompt-keycap::after{content:"";position:absolute;inset:-3px;border-radius:12px;border:2px solid var(--accent);opacity:.7}
+    .prompt-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+    .prompt-text .main{color:var(--text);font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .prompt-text .sub{color:var(--muted);font-weight:600;font-size:12px}
+
+    
+    *::-webkit-scrollbar { width: var(--sk-size); height: var(--sk-size); }
+    *::-webkit-scrollbar-track { background: var(--sk-track); border-radius: var(--sk-radius); }
+    *::-webkit-scrollbar-thumb { background: var(--sk-thumb); border-radius: var(--sk-radius); }
+    *::-webkit-scrollbar-thumb:hover { background: var(--sk-thumb-hover); }
+    *{ scrollbar-width: thin; scrollbar-color: var(--sk-thumb) transparent; }
+
+    
+    @media (prefers-reduced-motion:reduce){
+      .armory-card,.list,.weapon-row,.nui-prompt{animation:none !important}
+      .btn,.loadout-item{transition:none !important}
+    }
+  </style>
+</head>
+<body>
+
+
+<div id="nuiPrompt" class="nui-prompt" aria-hidden="true">
+  <div class="prompt-card" role="status" aria-live="polite">
+    <div class="prompt-keycap" id="promptKey">E</div>
+    <div class="prompt-text">
+      <div class="main" id="promptMain">Press E to open the loadouts menu</div>
+      <div class="sub" id="promptSub">Interact with police equipment</div>
+    </div>
+  </div>
+</div>
+
+
+<div id="nuiRoot" class="nui-root" aria-hidden="true">
+  <div class="armory-card" role="dialog" aria-modal="true" aria-label="Armory">
+    <button id="closeBtn" class="close-x" title="Close">✕</button>
+
+    <div class="head">
+      <div>
+        <div class="title" id="uiTitle">ARMORY</div>
+        <div class="subtitle" id="uiSubtitle">Loadouts — preview what you'll get</div>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="list">
+        <input id="filter" class="filter" placeholder="Filter..." autocomplete="off" />
+        <div id="loadoutList" class="loadout-container"></div>
+      </div>
+      <div class="preview">
+        <div class="weapons-wrap" id="weaponsWrap"></div>
+
+        
+        <div class="footer">
+          <div class="selname" id="selectedLabel">No loadout selected</div>
+          <div class="actions">
+            <button id="spawnBtn" class="btn primary" disabled>Spawn Loadout</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+
+(function(){
+  const C = (window.ArmoryUI || {});
+  const colors = C.colors || {};
+  const r = document.documentElement.style;
+  if(colors.bg)      r.setProperty('--bg', colors.bg);
+  if(colors.card)    r.setProperty('--card', colors.card);
+  if(colors.text)    r.setProperty('--text', colors.text);
+  if(colors.muted)   r.setProperty('--muted', colors.muted);
+  if(colors.accent)  r.setProperty('--accent', colors.accent);
+  if(colors.accent2) r.setProperty('--accent-2', colors.accent2);
+  if(colors.border)  r.setProperty('--border', colors.border);
+  if(C.radius!=null) r.setProperty('--radius', (C.radius|0)+'px');
+  if(C.maxWidth)     r.setProperty('--maxw', (C.maxWidth|0)+'px');
+
+
+  document.getElementById('uiTitle').textContent    = C.title   || 'ARMORY';
+  document.getElementById('uiSubtitle').textContent = C.subtitle|| 'Loadouts — preview what you\'ll get';
+  document.getElementById('promptKey').textContent  = C.promptKey || 'E';
+  document.getElementById('promptMain').textContent = C.promptMain || `Press ${C.promptKey||'E'} to open the loadouts menu`;
+  document.getElementById('promptSub').textContent  = (C.promptSub!=null? C.promptSub : 'Interact with police equipment');
+  const spawnBtn = document.getElementById('spawnBtn');
+  if (C.spawnLabel) spawnBtn.textContent = C.spawnLabel;
+
+  if (C.motion === 'off') {
+    document.querySelectorAll('.armory-card,.list,.weapon-row,.nui-prompt').forEach(el => el.style.animation = 'none');
+    document.querySelectorAll('.btn,.loadout-item').forEach(el => el.style.transition = 'none');
+  }
+})();
+
+
+let NUI_LOADOUTS_MAP = null;
+let NUI_UI_LOADOUTS_LIST = null;
+let NUI_UI_LOADOUTS_MAP = null;
+let NUI_DISPLAY_NAMES = {};
+let parentResource = null;
+let selectedLoadout = null;
+
+function resourceName(){
+  if (parentResource) return parentResource;
+  try { if (typeof GetParentResourceName === 'function') return GetParentResourceName(); } catch(e){}
+  return 'az-armory';
+}
+function isUiVisible(){
+  const root = document.getElementById('nuiRoot');
+  return root && root.getAttribute('aria-hidden') === 'false';
+}
+function humanizeKeyJS(key){
+  if(!key) return '';
+  let s = String(key);
+  s = s.replace(/^WEAPON_/,'').replace(/^COMPONENT_/,'');
+
+  s = s.replace(/_/g,' ').toLowerCase();
+  return s.replace(/(^\w)|(\s\w)/g, m => m.toUpperCase());
+}
+function labelToFilename(label){
+  const cleaned = String(label || '')
+    .replace(/[^A-Za-z0-9 _().-]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned + '.png';
+}
+function buildImageCandidates(rawKey){
+  const display = (NUI_DISPLAY_NAMES && NUI_DISPLAY_NAMES[rawKey])
+    ? NUI_DISPLAY_NAMES[rawKey]
+    : humanizeKeyJS(rawKey);
+
+  const friendly = labelToFilename(display);
+  const friendlyEnc = encodeURIComponent(friendly);
+  const friendlyLower = labelToFilename(display.toLowerCase());
+  const friendlyLowerEnc = encodeURIComponent(friendlyLower);
+
+  const rawLower = String(rawKey || '').toLowerCase();
+  const rawPlain = rawLower + '.png';
+  const rawEnc = encodeURIComponent(rawPlain);
+
+  const cands = [
+    'images/' + friendlyEnc,
+    'images/' + friendly,
+    'images/' + friendlyLowerEnc,
+    'images/' + friendlyLower,
+    'images/' + rawEnc,
+    'images/' + rawPlain,
+    'images/_default.png'
+  ];
+  const seen = new Set(), out = [];
+  for (const u of cands) if (u && !seen.has(u)) { seen.add(u); out.push(u); }
+  return out;
+}
+
+function renderWeapons(name){
+  const wrap = document.getElementById('weaponsWrap'); if(!wrap) return;
+  wrap.innerHTML = ''; if(!name) return;
+
+  const arr = (NUI_UI_LOADOUTS_MAP && NUI_UI_LOADOUTS_MAP[name]) ? NUI_UI_LOADOUTS_MAP[name] : [];
+
+  arr.forEach((entry) => {
+    const row = document.createElement('div'); row.className = 'weapon-row';
+    const thumb = document.createElement('div'); thumb.className = 'weapon-thumb';
+    const img = document.createElement('img');
+
+    const raw = entry.weapon || '';
+    const cands = buildImageCandidates(raw);
+    let i = 0;
+    function tryNext(){ if (i >= cands.length) return; img.src = cands[i++]; }
+    img.addEventListener('error', tryNext);
+    tryNext();
+
+    thumb.appendChild(img);
+
+    const meta = document.createElement('div');
+    const wn = document.createElement('div'); wn.className = 'wname';
+    wn.textContent = (NUI_DISPLAY_NAMES[raw]) ? NUI_DISPLAY_NAMES[raw] : humanizeKeyJS(raw);
+
+    const comps = document.createElement('div'); comps.className = 'wcomp';
+    if (entry.components && entry.components.length > 0) {
+      comps.innerHTML = entry.components.map(c => `<span class="badge">${NUI_DISPLAY_NAMES[c] || c}</span>`).join(' ');
+    } else {
+      comps.innerHTML = '<span class="badge" style="opacity:0.6">none</span>';
+    }
+
+    meta.appendChild(wn); meta.appendChild(comps);
+    row.appendChild(thumb); row.appendChild(meta);
+    wrap.appendChild(row);
+  });
+}
+
+function updateSelectionUI(){
+  const btn = document.getElementById('spawnBtn');
+  const sel = document.getElementById('selectedLabel');
+  if (!selectedLoadout) {
+    btn.disabled = true;
+    sel.innerHTML = 'No loadout selected';
+  } else {
+    btn.disabled = false;
+    sel.innerHTML = `Selected: <strong>${selectedLoadout}</strong>`;
+  }
+}
+
+function renderLoadoutList(filter=''){
+  const list = document.getElementById('loadoutList'); if(!list) return;
+  list.innerHTML = '';
+
+  const src = Array.isArray(NUI_UI_LOADOUTS_LIST) ? NUI_UI_LOADOUTS_LIST : [];
+  const filt = (filter || '').toLowerCase();
+  const filtered = src.filter(l => String(l.name||'').toLowerCase().includes(filt));
+
+  filtered.forEach(lo => {
+    const div = document.createElement('div'); div.className = 'loadout-item';
+    if (selectedLoadout === lo.name) div.classList.add('active');
+    div.innerHTML = `<div class="lname">${lo.name}</div><div class="lcount">${(lo.items||[]).length} items</div>`;
+    div.onclick = () => {
+      selectedLoadout = lo.name;
+      renderWeapons(lo.name);
+      renderLoadoutList(filter);
+      updateSelectionUI();
+    };
+    div.ondblclick = () => { selectedLoadout = lo.name; updateSelectionUI(); spawnLoadout(); };
+    list.appendChild(div);
+  });
+
+  updateSelectionUI();
+}
+
+
+function showUI(){
+
+  const pr = document.getElementById('nuiPrompt');
+  if (pr) pr.setAttribute('aria-hidden','true');
+
+  const root = document.getElementById('nuiRoot');
+  root.style.display = 'flex';
+  root.setAttribute('aria-hidden','false');
+  root.style.pointerEvents = 'auto';
+}
+function hideUI(){
+  const root = document.getElementById('nuiRoot');
+  root.style.display = 'none';
+  root.setAttribute('aria-hidden','true');
+  root.style.pointerEvents = 'none';
+  selectedLoadout = null;
+  updateSelectionUI();
+  const wrap = document.getElementById('weaponsWrap'); if (wrap) wrap.innerHTML = '';
+}
+function closeUI(){
+  const res = resourceName();
+  fetch(`https://${res}/close`, { method: 'POST' }).catch(()=>{});
+  hideUI();
+}
+
+
+function spawnLoadout(){
+  if(!selectedLoadout) return;
+  const res = resourceName();
+  fetch(`https://${res}/spawnLoadout`, {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ loadout: selectedLoadout })
+  }).then(()=>closeUI()).catch(()=>closeUI());
+}
+
+
+(function(){
+  const root = document.getElementById('nuiPrompt');
+  const keyEl = document.getElementById('promptKey');
+  const main = document.getElementById('promptMain');
+  const sub = document.getElementById('promptSub');
+  function showPrompt(text, key, subtext){
+    if (isUiVisible()) {
+      root.setAttribute('aria-hidden','true');
+      return;
+    }
+    keyEl.textContent = key || (window.ArmoryUI && ArmoryUI.promptKey) || 'E';
+    main.textContent = text || (window.ArmoryUI && ArmoryUI.promptMain) || `Press ${keyEl.textContent} to open the loadouts menu`;
+    sub.textContent = (subtext !== undefined) ? (subtext || '') : ((window.ArmoryUI && ArmoryUI.promptSub) || 'Interact with police equipment');
+    root.setAttribute('aria-hidden','false');
+  }
+  function hidePrompt(){ root.setAttribute('aria-hidden','true'); }
+  window.addEventListener('message', (ev) => {
+    const d = ev.data || {};
+    if (d.type !== 'prompt') return;
+    if (d.action === 'show') showPrompt(d.text, d.key, d.sub);
+    if (d.action === 'hide') hidePrompt();
+  });
+})();
+
+
+window.addEventListener('message', (ev) => {
+  const data = ev.data || {};
+  if (!data) return;
+
+  if (data.type === 'init') {
+    parentResource = data.resource || resourceName();
+
+    NUI_UI_LOADOUTS_LIST = Array.isArray(data.uiLoadouts) ? data.uiLoadouts : [];
+    NUI_UI_LOADOUTS_MAP = {};
+    for (const lo of NUI_UI_LOADOUTS_LIST) {
+      if (lo && lo.name && Array.isArray(lo.items)) NUI_UI_LOADOUTS_MAP[lo.name] = lo.items;
+    }
+    NUI_LOADOUTS_MAP = (data.loadouts && typeof data.loadouts === 'object') ? data.loadouts : null;
+    NUI_DISPLAY_NAMES = (data.displayNames && typeof data.displayNames === 'object') ? data.displayNames
+                    : (data.translations && typeof data.translations === 'object') ? data.translations
+                    : {};
+
+    renderLoadoutList();
+    showUI();
+    return;
+  }
+
+  if (data.type === 'show') { showUI(); return; }
+  if (data.type === 'hide') { hideUI(); return; }
+
+  if (data.transactionType === 'playSound') {
+    const base = String(data.transactionFile || '').replace(/\.\w+$/, '');
+    const vol = (typeof data.transactionVolume === 'number') ? Math.max(0, Math.min(1, data.transactionVolume)) : 1.0;
+    try { const p = new Audio('sounds/' + base + '.ogg'); p.volume = vol; p.play(); }
+    catch(e){}
+  }
+});
+
+
+document.getElementById('filter').addEventListener('input', (e) => renderLoadoutList(e.target.value));
+document.getElementById('closeBtn').addEventListener('click', () => closeUI());
+document.getElementById('spawnBtn').addEventListener('click', () => spawnLoadout());
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); closeUI(); } });
+
+console.debug('[Armory NUI] ready, awaiting init');
+</script>
+</body>
+</html>
